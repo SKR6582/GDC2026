@@ -15,6 +15,7 @@ class MonsterBase:
         self.move_speed = move_speed
         
         self.is_alive = True
+        self.size_tiles = 1
         self.invulnerable_timer = 0.0
         self.knockback_vx = 0.0
         self.knockback_vy = 0.0
@@ -105,12 +106,25 @@ class MonsterBase:
 
         # 넉백 물리 감쇠 & 충돌
         if abs(self.knockback_vx) > 1.0 or abs(self.knockback_vy) > 1.0:
-            self.move_and_collide(self.knockback_vx * dt, self.knockback_vy * dt, map_data)
+            self.move_and_collide(self.knockback_vx * dt, self.knockback_vy * dt, map_data, size_tiles=self.size_tiles)
             self.knockback_vx *= 0.85
             self.knockback_vy *= 0.85
         else:
             self.knockback_vx = 0.0
             self.knockback_vy = 0.0
+
+    def has_line_of_sight(self, target_x, target_y, map_data):
+        dx = target_x - self.center_x
+        dy = target_y - self.center_y
+        dist = math.hypot(dx, dy)
+        steps = max(1, int(dist // (TILE_SIZE * 0.4)))
+        for i in range(1, steps):
+            t = i / steps
+            sx = self.center_x + dx * t
+            sy = self.center_y + dy * t
+            if map_data.is_wall(int(sx // TILE_SIZE), int(sy // TILE_SIZE)):
+                return False
+        return True
 
 
     def draw_hp_bar(self, screen, px, py):

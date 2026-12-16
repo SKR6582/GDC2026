@@ -14,7 +14,11 @@ function formatElapsed(seconds: number): string {
   return `${mins}:${secs}`;
 }
 
-export function ScoreboardView() {
+interface ScoreboardViewProps {
+  variant?: 'full' | 'sidebar';
+}
+
+export function ScoreboardView({ variant = 'full' }: ScoreboardViewProps) {
   const [leaderboard, setLeaderboard] = useState<ScoreRecord[]>([]);
   const [recent, setRecent] = useState<ScoreRecord[]>([]);
   const [connected, setConnected] = useState(false);
@@ -58,6 +62,103 @@ export function ScoreboardView() {
       unsubscribe();
     };
   }, []);
+
+  if (variant === 'sidebar') {
+    return (
+      <aside className="board-sidebar" aria-label="실시간 전광판">
+        <header className="board-sidebar-header">
+          <div>
+            <h2>실시간 전광판</h2>
+            <p className="board-sidebar-subtitle">
+              <span className={`board-status-dot ${connected ? 'online' : 'offline'}`} />
+              {connected ? '실시간 연결됨' : '재연결 대기'}
+              {health ? ` · ${health.mode}` : ''}
+            </p>
+          </div>
+          <a
+            className="btn-secondary board-sidebar-expand"
+            href="/?view=board"
+            target="_blank"
+            rel="noreferrer"
+          >
+            전체화면
+          </a>
+        </header>
+
+        {errorMessage ? <div className="error-banner">{errorMessage}</div> : null}
+
+        <section className="board-card">
+          <h3>상위 순위표</h3>
+          <table className="board-table">
+            <thead>
+              <tr>
+                <th>순위</th>
+                <th>학번</th>
+                <th>점수</th>
+                <th>검거</th>
+              </tr>
+            </thead>
+            <tbody>
+              {leaderboard.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="empty-cell">
+                    아직 등록된 기록이 없습니다.
+                  </td>
+                </tr>
+              ) : (
+                leaderboard.map((item, idx) => (
+                  <tr key={item.id}>
+                    <td>{idx + 1}</td>
+                    <td className="mono-cell">{item.studentId}</td>
+                    <td className="score-cell">{item.score.toLocaleString()}</td>
+                    <td>
+                      {item.caughtCount}/{item.totalCheaters}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="board-card">
+          <h3>최근 완료 기록</h3>
+          <table className="board-table">
+            <thead>
+              <tr>
+                <th>학번</th>
+                <th>점수</th>
+                <th>결과</th>
+                <th>시각</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="empty-cell">
+                    최근 기록이 없습니다.
+                  </td>
+                </tr>
+              ) : (
+                recent.map((item) => (
+                  <tr key={item.id}>
+                    <td className="mono-cell">{item.studentId}</td>
+                    <td className="score-cell">{item.score.toLocaleString()}</td>
+                    <td>{item.clearedAll ? '전원 검거' : '종료'}</td>
+                    <td className="mono-cell">
+                      {new Date(item.createdAt).toLocaleTimeString('ko-KR', {
+                        hour12: false,
+                      })}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </section>
+      </aside>
+    );
+  }
 
   return (
     <div className="board-page">

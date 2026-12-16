@@ -18,6 +18,8 @@ class AssetManager:
     def __init__(self):
         self.image_cache = {}
         self.font_cache = {}
+        self._resolved_font_path = None
+        self._font_path_checked = False
 
     @classmethod
     def get(cls):
@@ -29,7 +31,7 @@ class AssetManager:
         if rel_path in self.image_cache:
             return self.image_cache[rel_path]
 
-        full_path = os.path.join(SPRITES_DIR, rel_path)
+        full_path = os.path.join(SPRITES_DIR, *rel_path.split("/"))
         if os.path.exists(full_path):
             try:
                 img = pygame.image.load(full_path).convert_alpha()
@@ -45,13 +47,48 @@ class AssetManager:
         self.image_cache[rel_path] = surf
         return surf
 
+    def _resolve_korean_font_path(self):
+        if self._font_path_checked:
+            return self._resolved_font_path
+        self._font_path_checked = True
+
+        candidates = [
+            "malgungothic", "nanumgothic", "applegothic",
+            "applesdgothicneo", "gulim", "dotum", "batang"
+        ]
+        for name in candidates:
+            matched = pygame.font.match_font(name)
+            if matched and os.path.exists(matched):
+                self._resolved_font_path = matched
+                return self._resolved_font_path
+
+        direct_paths = [
+            r"C:\Windows\Fonts\malgun.ttf",
+            r"C:\Windows\Fonts\gulim.ttc",
+            "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
+            "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+            "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+        ]
+        for path in direct_paths:
+            if os.path.exists(path):
+                self._resolved_font_path = path
+                return self._resolved_font_path
+
+        return None
+
     def get_font(self, size):
         if size not in self.font_cache:
-            # 기본 시스템 폰트
-            try:
-                self.font_cache[size] = pygame.font.SysFont("AppleGothic,NanumGothic,malgungothic,sans-serif", size)
-            except Exception:
-                self.font_cache[size] = pygame.font.Font(None, size)
+            font_path = self._resolve_korean_font_path()
+            if font_path:
+                try:
+                    self.font_cache[size] = pygame.font.Font(font_path, size)
+                except Exception:
+                    self.font_cache[size] = pygame.font.Font(None, size)
+            else:
+                try:
+                    self.font_cache[size] = pygame.font.SysFont("malgungothic,AppleGothic,NanumGothic,sans-serif", size)
+                except Exception:
+                    self.font_cache[size] = pygame.font.Font(None, size)
         return self.font_cache[size]
 
     def _generate_procedural_sprite(self, key, size):

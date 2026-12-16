@@ -41,5 +41,7 @@ export interface DbConnector {
   saveScore(record: ScoreRecord): Promise<void>;
   getTopScores(limit: number): Promise<ScoreRecord[]>;
   getRecentScores(limit: number): Promise<ScoreRecord[]>;
+  clearScores(): Promise<void>;
   healthCheck(): Promise<ConnectorHealth>;
+  close?(): Promise<void>;
 }

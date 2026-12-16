@@ -22,6 +22,7 @@ function GameView() {
   const sceneRef = useRef<ClassroomScene | null>(null);
 
   const phase = useGameStore((state) => state.phase);
+  const resetCounter = useGameStore((state) => state.resetCounter);
   const sessionId = useGameStore((state) => state.sessionId);
   const lastSummary = useGameStore((state) => state.lastSummary);
 
@@ -30,6 +31,14 @@ function GameView() {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [submitStatus, setSubmitStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resetCounter > 0) {
+      setInputStudentId('');
+      setStartError(null);
+      setSubmitStatus(null);
+    }
+  }, [resetCounter]);
 
   useEffect(() => {
     const host = canvasHostRef.current;
@@ -116,34 +125,38 @@ function GameView() {
   };
 
   return (
-    <div className="game-shell">
-      <div ref={canvasHostRef} className="scene-canvas-host" />
+    <div className="game-workspace">
+      <div className="game-shell">
+        <div ref={canvasHostRef} className="scene-canvas-host" />
 
-      <DirectionalBlurOverlay />
+        <DirectionalBlurOverlay />
 
-      {phase === 'playing' ? (
-        <GameHUD onRequestLock={() => sceneRef.current?.requestPointerLock()} />
-      ) : null}
+        {phase === 'playing' ? (
+          <GameHUD onRequestLock={() => sceneRef.current?.requestPointerLock()} />
+        ) : null}
 
-      {phase === 'idle' ? (
-        <StartModal
-          studentId={inputStudentId}
-          durationSeconds={durationSeconds}
-          starting={starting}
-          startError={startError}
-          onStudentIdChange={setInputStudentId}
-          onDurationChange={setDurationSeconds}
-          onSubmit={handleStart}
-        />
-      ) : null}
+        {phase === 'idle' ? (
+          <StartModal
+            studentId={inputStudentId}
+            durationSeconds={durationSeconds}
+            starting={starting}
+            startError={startError}
+            onStudentIdChange={setInputStudentId}
+            onDurationChange={setDurationSeconds}
+            onSubmit={handleStart}
+          />
+        ) : null}
 
-      {phase === 'ended' && lastSummary ? (
-        <ResultModal
-          summary={lastSummary}
-          submitStatus={submitStatus}
-          onRestart={handleRestart}
-        />
-      ) : null}
+        {phase === 'ended' && lastSummary ? (
+          <ResultModal
+            summary={lastSummary}
+            submitStatus={submitStatus}
+            onRestart={handleRestart}
+          />
+        ) : null}
+      </div>
+
+      <ScoreboardView variant="sidebar" />
     </div>
   );
 }

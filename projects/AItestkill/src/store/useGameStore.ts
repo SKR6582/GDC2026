@@ -14,6 +14,7 @@ import type {
 interface GameStoreState {
   phase: GamePhase;
   runCounter: number;
+  resetCounter: number;
   studentId: string;
   sessionId: string | null;
   durationSeconds: number;
@@ -102,6 +103,7 @@ let nextFeedbackId = 1;
 export const useGameStore = create<GameStoreState>((set, get) => ({
   phase: 'idle',
   runCounter: 0,
+  resetCounter: 0,
   studentId: '',
   sessionId: null,
   durationSeconds: 240,
@@ -312,8 +314,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   resetToIdle: () =>
-    set({
+    set((state) => ({
       phase: 'idle',
+      resetCounter: state.resetCounter + 1,
       sessionId: null,
       hearts: 3,
       score: 0,
@@ -333,5 +336,5 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       accusationLogs: [],
       breakdown: EMPTY_BREAKDOWN,
       lastSummary: null,
-    }),
+    })),
 }));

@@ -57,6 +57,10 @@ export class WebhookRestConnector implements DbConnector {
     return this.localStore.getRecentScores(limit);
   }
 
+  async clearScores(): Promise<void> {
+    await this.localStore.clearScores();
+  }
+
   async healthCheck(): Promise<ConnectorHealth> {
     const local = await this.localStore.healthCheck();
     return {

@@ -17,12 +17,16 @@ class PencilCaseBoss(MonsterBase):
     """
     def __init__(self, tx, ty):
         super().__init__(tx, ty, "필통 (Pencil Case)", max_hp=300, move_speed=1.0)
-        self.state = "intro" # intro, idle, portal_summon, chomp_rush, barrage, cooldown
+        self.size_tiles = 2
+        self.state = "intro" # intro, idle, portal_summon, chomp_windup, chomp_rush, barrage, cooldown
         self.state_timer = 2.0
         self.mouth_open = False
         self.portal_glow_radius = 0.0
         self.summoned_monsters = []
         self.max_summons = 4
+        self.has_summoned_wave = False
+        self.rush_dir = (0.0, 0.0)
+        self.barrage_fire_timer = 0.0
 
     @property
     def collision_rect(self):
@@ -67,6 +71,7 @@ class PencilCaseBoss(MonsterBase):
                     self.state = "portal_summon"
                     self.state_timer = 3.0
                     self.mouth_open = True
+                    self.has_summoned_wave = False
                     self.telegraph_shape = {
                         "type": "circle",
                         "cx": self.center_x,
@@ -78,8 +83,12 @@ class PencilCaseBoss(MonsterBase):
                     # 랜덤 패턴
                     choice = random.choice(["chomp_rush", "barrage"])
                     if choice == "chomp_rush":
-                        self.state = "chomp_rush"
-                        self.state_timer = 1.2
+                        self.state = "chomp_windup"
+                        self.state_timer = 0.7
+                        if dist > 0:
+                            self.rush_dir = (dx / dist, dy / dist)
+                        else:
+                            self.rush_dir = (1.0, 0.0)
                         self.telegraph_shape = {
                             "type": "rect",
                             "x": min(self.center_x, player.center_x) - 20,
@@ -87,25 +96,28 @@ class PencilCaseBoss(MonsterBase):
                             "w": abs(dx) + 40,
                             "h": abs(dy) + 40
                         }
-                        self.telegraph_duration = 0.8
+                        self.telegraph_duration = 0.7
                     else:
                         self.state = "barrage"
                         self.state_timer = 2.0
+                        self.barrage_fire_timer = 0.0
 
         elif self.state == "portal_summon":
             # 입을 크게 벌리고 포탈 기운 팽창
             self.portal_glow_radius = min(40.0, self.portal_glow_radius + 40.0 * dt)
             
-            # 중간 시점에 몬스터 소환
-            if 1.0 <= self.state_timer <= 1.05 and len([m for m in self.summoned_monsters if m.is_alive]) < self.max_summons:
-                m_type = random.choice([PencilMonster, MechanicalLeadMonster, SpringMonster])
-                stx = int((self.center_x + random.randint(-40, 40)) // TILE_SIZE)
-                sty = int((self.center_y + random.randint(30, 60)) // TILE_SIZE)
-                if not map_data.is_wall(stx, sty):
-                    spawned = m_type(stx, sty)
-                    self.summoned_monsters.append(spawned)
-                    monster_list_ref.append(spawned)
-                    combat_system.spawn_damage_text(self.center_x, self.center_y - 20, "학용품 소환!", COLOR_PURPLE, is_crit=True)
+            # 중간 시점에 정확히 1회 몬스터 소환
+            if not self.has_summoned_wave and self.state_timer <= 1.2:
+                self.has_summoned_wave = True
+                if len([m for m in self.summoned_monsters if m.is_alive]) < self.max_summons:
+                    m_type = random.choice([PencilMonster, MechanicalLeadMonster, SpringMonster])
+                    stx = int((self.center_x + random.randint(-40, 40)) // TILE_SIZE)
+                    sty = int((self.center_y + random.randint(30, 60)) // TILE_SIZE)
+                    if not map_data.is_wall(stx, sty):
+                        spawned = m_type(stx, sty)
+                        self.summoned_monsters.append(spawned)
+                        monster_list_ref.append(spawned)
+                        combat_system.spawn_damage_text(self.center_x, self.center_y - 20, "학용품 소환!", COLOR_PURPLE, is_crit=True)
 
             if self.state_timer <= 0:
                 self.state = "cooldown"
@@ -113,30 +125,38 @@ class PencilCaseBoss(MonsterBase):
                 self.telegraph_shape = None
                 self.mouth_open = False
 
-        elif self.state == "chomp_rush":
-            # 플레이어를 향해 가속 돌진 후 깨물기 (벽 충돌 검사)
-            step = 5.0 * TILE_SIZE * dt
-            if dist > 0:
-                self.move_and_collide((dx / dist) * step, (dy / dist) * step, map_data, size_tiles=2)
+        elif self.state == "chomp_windup":
+            if self.state_timer <= 0:
+                self.state = "chomp_rush"
+                self.state_timer = 0.8
+                self.telegraph_shape = None
 
-                
+        elif self.state == "chomp_rush":
+            # 예고한 방향으로 가속 돌진 후 깨물기 (벽 충돌 검사)
+            step = 5.5 * TILE_SIZE * dt
+            self.move_and_collide(self.rush_dir[0] * step, self.rush_dir[1] * step, map_data, size_tiles=2)
+
             combat_system.active_hitboxes.append(
-                Hitbox(self.center_x, self.center_y, 48, damage=30, knockback=((dx/max(1,dist))*80, (dy/max(1,dist))*80), source_type="monster")
+                Hitbox(self.center_x, self.center_y, 48, damage=30, knockback=(self.rush_dir[0]*80, self.rush_dir[1]*80), source_type="monster")
             )
             if self.state_timer <= 0:
                 self.state = "cooldown"
                 self.state_timer = 1.5
-                self.telegraph_shape = None
 
         elif self.state == "barrage":
-            # 사방으로 학용품 파편 탄막 발사
-            if int(self.state_timer * 10) % 3 == 0:
-                angle = random.uniform(0, math.pi * 2)
-                bx = self.center_x + math.cos(angle) * 30
-                by = self.center_y + math.sin(angle) * 30
-                combat_system.active_hitboxes.append(
-                    Hitbox(bx, by, 16, damage=15, knockback=(math.cos(angle)*40, math.sin(angle)*40), source_type="monster")
-                )
+            # 일정 간격으로 사방 + 조준 학용품 파편 탄막 투사체 발사
+            self.barrage_fire_timer -= dt
+            if self.barrage_fire_timer <= 0:
+                self.barrage_fire_timer = 0.3
+                base_angle = math.atan2(dy, dx)
+                for offset in (-0.4, 0.0, 0.4, math.pi):
+                    ang = base_angle + offset
+                    speed = 240.0
+                    combat_system.spawn_projectile(
+                        self.center_x, self.center_y,
+                        math.cos(ang) * speed, math.sin(ang) * speed,
+                        radius=8, damage=15, lifetime=2.5, color=COLOR_PURPLE, source_type="monster"
+                    )
             if self.state_timer <= 0:
                 self.state = "cooldown"
                 self.state_timer = 1.2

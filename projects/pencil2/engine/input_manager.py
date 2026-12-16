@@ -1,7 +1,7 @@
 import pygame
 from settings import (
     KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
-    KEY_ATTACK, KEY_SKILL, KEY_INTERACT, KEY_CANCEL,
+    KEY_ATTACK, KEY_SKILL, KEY_INTERACT, KEY_CANCEL, KEY_RESET, KEY_FULLSCREEN,
     PLAYER_CHARGE_TIME
 )
 
@@ -21,6 +21,8 @@ class InputManager:
         self.attack_pressed = False
         self.interact_pressed = False
         self.cancel_pressed = False
+        self.reset_pressed = False
+        self.fullscreen_pressed = False
         
         # 메뉴 내비게이션 전용 단발/키반복 트리거
         self.menu_nav_triggered = (0, 0)
@@ -56,7 +58,9 @@ class InputManager:
                 self.menu_repeat_timer = self.menu_repeat_delay
 
             # 액션 키 (기본 공격, 차지 스킬, 상호작용)
-            if event.key in KEY_ATTACK:
+            if event.key in KEY_FULLSCREEN or (event.key == pygame.K_RETURN and (event.mod & pygame.KMOD_ALT)):
+                self.fullscreen_pressed = True
+            elif event.key in KEY_ATTACK:
                 self.attack_pressed = True
             elif event.key in KEY_SKILL:
                 self.skill_holding = True
@@ -66,6 +70,8 @@ class InputManager:
                 self.interact_pressed = True
             elif event.key in KEY_CANCEL:
                 self.cancel_pressed = True
+            elif event.key in KEY_RESET:
+                self.reset_pressed = True
 
         elif event.type == pygame.KEYUP:
             # 4방향 해제
@@ -125,8 +131,18 @@ class InputManager:
         self.attack_pressed = False
         self.interact_pressed = False
         self.cancel_pressed = False
+        self.reset_pressed = False
+        self.fullscreen_pressed = False
         self.skill_released = False
         self.menu_nav_triggered = (0, 0)
+
+    def reset_all_states(self):
+        """씬 전환/전체 리셋 시 홀드 중인 입력 상태 초기화"""
+        self.dir_stack.clear()
+        self.skill_holding = False
+        self.skill_charge_timer = 0.0
+        self.skill_is_charged = False
+        self.clear_frame_triggers()
 
     def get_move_vector(self):
         """현재 유효한 단일 방향 벡터 반환 (실시간 이동용)"""

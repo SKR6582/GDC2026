@@ -97,6 +97,7 @@ export class ClassroomScene {
   private readonly clockContext: CanvasRenderingContext2D | null;
   private readonly clockTexture: THREE.CanvasTexture;
   private lastClockSecond = -1;
+  private resizeObserver: ResizeObserver | null = null;
 
   private currentTarget: TargetHitResult | null = null;
   private lockedSeatIndex: number | null = null;
@@ -164,14 +165,11 @@ export class ClassroomScene {
         if (key === '1') {
           useGameStore.getState().setActiveTool(current === 'rf_detector' ? 'none' : 'rf_detector');
         } else if (key === '2') {
-          useGameStore.getState().setActiveTool(current === 'spotlight' ? 'none' : 'spotlight');
+          this.handleFireSpotlight();
         }
       },
-      onAccuseKey: () => {
-        this.handleAccuse();
-      },
       onPrimaryAction: () => {
-        this.handlePrimaryAction();
+        this.handleAccuse();
       },
       onOperatorResetKey: () => {
         this.handleOperatorReset();
@@ -179,12 +177,19 @@ export class ClassroomScene {
     });
 
     window.addEventListener('resize', this.handleResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.handleResize();
+      });
+      this.resizeObserver.observe(container);
+    }
     this.lastTimestamp = performance.now();
     this.animationFrameId = requestAnimationFrame(this.loop);
   }
 
   startSessionRun(totalCheaters = 8): void {
     this.studentController.resetRoster(totalCheaters);
+    this.studentController.setHighlightedSeat(null, false);
     this.sensorySystem.reset();
     this.currentTarget = null;
     this.lockedSeatIndex = null;
@@ -199,6 +204,8 @@ export class ClassroomScene {
     this.spotlightBeam.intensity = 0;
     this.lockedSeatIndex = null;
     this.lockTimerSec = 0;
+    this.studentController.setHighlightedSeat(null, false);
+    this.controller.setFocusSight(false);
     this.controller.setEnabled(false);
   }
 
@@ -217,6 +224,8 @@ export class ClassroomScene {
     this.disposed = true;
     cancelAnimationFrame(this.animationFrameId);
     window.removeEventListener('resize', this.handleResize);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.controller.dispose();
 
     this.paperTextures.dispose();
@@ -245,12 +254,9 @@ export class ClassroomScene {
     useGameStore.getState().resetToIdle();
   }
 
-  private handlePrimaryAction(): void {
+  private handleFireSpotlight(): void {
     const store = useGameStore.getState();
     if (store.phase !== 'playing' || !this.controller.isPointerLocked()) {
-      return;
-    }
-    if (store.activeTool !== 'spotlight') {
       return;
     }
 
@@ -266,7 +272,7 @@ export class ClassroomScene {
         kind: 'info',
         seatLabel: null,
         title: '스팟 라이트 대기 중',
-        reason: '배터리 35% 이상 및 쿨타임 종료 후 사용할 수 있습니다.',
+        reason: '배터리 35% 이상 및 쿨타임 종료 후 2 키로 사용할 수 있습니다.',
         scoreDelta: 0,
       });
     }
@@ -284,7 +290,7 @@ export class ClassroomScene {
         kind: 'info',
         seatLabel: null,
         title: '조준 대상 없음',
-        reason: '적발할 수험생을 조준한 상태에서 우클릭으로 0.5초간 집중 응시하세요.',
+        reason: '적발할 수험생을 0.5초간 바라본 뒤 클릭하세요.',
         scoreDelta: 0,
       });
       return;
@@ -306,18 +312,18 @@ export class ClassroomScene {
         kind: 'info',
         seatLabel: target.seatLabel,
         title: '적발 거리 초과',
-        reason: `${ACCUSE_MAX_DISTANCE.toFixed(1)}m 이내로 접근한 뒤 집중 응시로 확인하세요.`,
+        reason: `${ACCUSE_MAX_DISTANCE.toFixed(1)}m 이내로 접근한 뒤 0.5초간 바라보고 클릭하세요.`,
         scoreDelta: 0,
       });
       return;
     }
 
-    if (!this.controller.isFocusingSight() || this.lockTimerSec < LOCK_REQUIRED_SECONDS) {
+    if (this.lockTimerSec < LOCK_REQUIRED_SECONDS) {
       store.showFeedback({
         kind: 'info',
         seatLabel: target.seatLabel,
-        title: '집중 응시 확인 필요',
-        reason: '마우스 우클릭을 0.5초 유지해 단서를 확정한 뒤 E 키를 누르세요.',
+        title: '응시 확인 필요',
+        reason: '3.6m 이내에서 수험생을 0.5초 동안 바라본 뒤 클릭하세요.',
         scoreDelta: 0,
       });
       return;
@@ -826,17 +832,18 @@ export class ClassroomScene {
       if (
         target &&
         target.distance <= ACCUSE_MAX_DISTANCE &&
-        this.studentController.canAccuseSeat(target.seatIndex) &&
-        this.controller.isFocusingSight()
+        this.studentController.canAccuseSeat(target.seatIndex)
       ) {
         if (this.lockedSeatIndex !== target.seatIndex) {
           this.lockedSeatIndex = target.seatIndex;
           this.lockTimerSec = 0;
         }
         this.lockTimerSec = Math.min(LOCK_REQUIRED_SECONDS, this.lockTimerSec + dt);
+        this.controller.setFocusSight(this.lockTimerSec >= 0.12);
       } else {
         this.lockedSeatIndex = null;
         this.lockTimerSec = 0;
+        this.controller.setFocusSight(false);
       }
 
       store.setTargetLock(
@@ -845,8 +852,13 @@ export class ClassroomScene {
         this.lockTimerSec / LOCK_REQUIRED_SECONDS,
         this.lockTimerSec >= LOCK_REQUIRED_SECONDS,
       );
+      this.studentController.setHighlightedSeat(
+        target ? target.seatIndex : null,
+        this.lockTimerSec >= LOCK_REQUIRED_SECONDS,
+      );
     } else {
       this.drawWallClock(store.remainingSeconds);
+      this.studentController.setHighlightedSeat(null, false);
       this.studentController.update(
         dt,
         timestamp / 1000,

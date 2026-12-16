@@ -23,7 +23,7 @@ export interface TargetHitResult {
 const EYE_HEIGHT = 1.62;
 const PLAYER_RADIUS = 0.24;
 const NORMAL_FOV = 65;
-const FOCUS_FOV = 25;
+const FOCUS_FOV = 32;
 const BASE_WALK_SPEED = 2.95;
 const SPRINT_MULTIPLIER = 1.5;
 const LISTEN_MULTIPLIER = 0.55;
@@ -127,6 +127,10 @@ export class ProctorController {
     return this.focusSight;
   }
 
+  setFocusSight(active: boolean): void {
+    this.setFocusStates(active, this.focusHearing);
+  }
+
   isFocusingHearing(): boolean {
     return this.focusHearing;
   }
@@ -152,7 +156,7 @@ export class ProctorController {
   update(dt: number, targetMeshes: THREE.Object3D[]): TargetHitResult | null {
     const targetFov = this.focusSight ? FOCUS_FOV : NORMAL_FOV;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
-      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 12));
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 7.5));
       this.camera.updateProjectionMatrix();
     }
 
@@ -305,7 +309,7 @@ export class ProctorController {
     if (!this.enabled || !this.pointerLocked) {
       return;
     }
-    const factor = this.focusSight ? MOUSE_SENSITIVITY * 0.55 : MOUSE_SENSITIVITY;
+    const factor = this.focusSight ? MOUSE_SENSITIVITY * 0.72 : MOUSE_SENSITIVITY;
     this.yaw -= event.movementX * factor;
     this.pitch = THREE.MathUtils.clamp(
       this.pitch - event.movementY * factor,
@@ -323,21 +327,15 @@ export class ProctorController {
       this.requestLock();
       return;
     }
-    if (event.button === 2) {
-      this.setFocusStates(true, this.focusHearing);
-    } else if (event.button === 0) {
+    if (event.button === 0) {
       this.onPrimaryActionCallback?.();
     }
   };
 
-  private readonly handleMouseUp = (event: MouseEvent): void => {
-    if (event.button === 2) {
-      this.setFocusStates(false, this.focusHearing);
-    }
-  };
+  private readonly handleMouseUp = (_event: MouseEvent): void => {};
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
-    if (!event.repeat && event.code === 'F9') {
+    if (!event.repeat && (event.code === 'F5' || event.key === 'F5')) {
       event.preventDefault();
       this.onOperatorResetKeyCallback?.();
       return;
@@ -359,8 +357,6 @@ export class ProctorController {
         this.onToolHotkeyCallback?.('1');
       } else if (event.code === 'Digit2') {
         this.onToolHotkeyCallback?.('2');
-      } else if (event.code === 'KeyE') {
-        this.onAccuseKeyCallback?.();
       }
     }
 

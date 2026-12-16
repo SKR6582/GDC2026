@@ -105,7 +105,7 @@ export function GameHUD({ onRequestLock }: GameHUDProps) {
           <div>
             좌석 {targetedSeatLabel}
             {targetedDistance !== null ? ` (${targetedDistance.toFixed(1)}m)` : ''}
-            {canAccuse ? ' | E 적발 준비됨' : ''}
+            {canAccuse ? ' | 클릭하여 적발' : ''}
           </div>
           {isFocusingSight || lockProgress > 0 ? (
             <div className="lock-progress-track">
@@ -130,13 +130,13 @@ export function GameHUD({ onRequestLock }: GameHUDProps) {
 
       {!pointerLocked ? (
         <button type="button" className="lock-banner" onClick={onRequestLock}>
-          클릭하여 1인칭 시점 제어로 복귀 (F9: 즉시 초기화)
+          클릭하여 1인칭 시점 제어로 복귀 (F5: 즉시 초기화)
         </button>
       ) : null}
 
       <div className="hud-bottom">
         <div className="hud-panel controls-legend">
-          WASD 이동 | Shift 빠른 이동 | 우클릭(0.5초) + E 적발 | Space 집중 청음 | 1·2 보조 도구 | F9 즉시 초기화
+          WASD 이동 | Shift 빠른 이동 | 0.5초 응시 + 클릭 적발 | Space 집중 청음 | 1 전파감지 · 2 스팟라이트 | F5 즉시 초기화
           {isFocusingSight ? ' | 집중 응시 중' : ''}
           {isFocusingHearing ? ' | 집중 청음 중' : ''}
         </div>
@@ -161,7 +161,7 @@ export function GameHUD({ onRequestLock }: GameHUDProps) {
             </div>
           </div>
 
-          <div className={activeTool === 'spotlight' ? 'tool-card active' : 'tool-card'}>
+          <div className={sensory.spotlightCooldown > 1.9 ? 'tool-card active' : 'tool-card'}>
             <div className="tool-header">
               <span>[2] 스팟 라이트</span>
               <span className="mono-cell">{sensory.spotlightBattery}%</span>
@@ -169,7 +169,7 @@ export function GameHUD({ onRequestLock }: GameHUDProps) {
             <div className="tool-sub">
               {sensory.spotlightCooldown > 0
                 ? `재충전 ${sensory.spotlightCooldown.toFixed(1)}초`
-                : '좌클릭 조사 가능'}
+                : '2 키로 조사'}
             </div>
           </div>
         </div>

@@ -146,6 +146,23 @@ export function createScoresRouter(connector: DbConnector): Router {
     }
   });
 
+  router.post('/scores/refresh', async (_req: Request, res: Response) => {
+    try {
+      const [leaderboard, recent] = await Promise.all([
+        connector.getTopScores(20),
+        connector.getRecentScores(10),
+      ]);
+      for (const subscriber of subscribers) {
+        sendSseEvent(subscriber.res, 'snapshot', { leaderboard, recent });
+      }
+      res.json({ ok: true, count: leaderboard.length });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Failed to refresh scoreboard stream',
+      });
+    }
+  });
+
   router.get('/scores/stream', async (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');

@@ -51,9 +51,11 @@ export class SqlConnector implements DbConnector {
   private readonly config: SqlConfig;
   private mysqlPool: {
     execute: (sql: string, params?: unknown[]) => Promise<[unknown, unknown]>;
+    end?: () => Promise<void>;
   } | null = null;
   private pgPool: {
     query: (sql: string, params?: unknown[]) => Promise<{ rows: SqlRow[] }>;
+    end?: () => Promise<void>;
   } | null = null;
 
   constructor(config: SqlConfig) {
@@ -71,6 +73,7 @@ export class SqlConnector implements DbConnector {
         opts: Record<string, unknown>,
       ) => {
         query: (sql: string, params?: unknown[]) => Promise<{ rows: SqlRow[] }>;
+        end?: () => Promise<void>;
       };
 
       this.pgPool = new PoolCtor({
@@ -104,6 +107,7 @@ export class SqlConnector implements DbConnector {
       opts: Record<string, unknown>,
     ) => {
       execute: (sql: string, params?: unknown[]) => Promise<[unknown, unknown]>;
+      end?: () => Promise<void>;
     };
 
     this.mysqlPool = createPool({
@@ -245,6 +249,28 @@ export class SqlConnector implements DbConnector {
       [limit],
     );
     return (rows as SqlRow[]).map(mapRow);
+  }
+
+  async clearScores(): Promise<void> {
+    if (this.config.dialect === 'postgres') {
+      if (!this.pgPool) {
+        throw new Error('PostgreSQL pool is not initialized');
+      }
+      await this.pgPool.query(`DELETE FROM ${this.config.table}`);
+      return;
+    }
+
+    if (!this.mysqlPool) {
+      throw new Error('MySQL pool is not initialized');
+    }
+    await this.mysqlPool.execute(`DELETE FROM ${this.config.table}`);
+  }
+
+  async close(): Promise<void> {
+    await this.pgPool?.end?.();
+    await this.mysqlPool?.end?.();
+    this.pgPool = null;
+    this.mysqlPool = null;
   }
 
   async healthCheck(): Promise<ConnectorHealth> {

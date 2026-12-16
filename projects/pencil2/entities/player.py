@@ -10,7 +10,7 @@ from engine.asset_manager import AssetManager
 from engine.combat import Hitbox
 
 class Player:
-    def __init__(self, tx, ty):
+    def __init__(self, tx, ty, initial_hp=None):
         # 타일 좌표 및 월드 좌표
         self.tx = tx
         self.ty = ty
@@ -25,7 +25,7 @@ class Player:
         
         # 체력 및 상태
         self.max_hp = PLAYER_MAX_HP
-        self.hp = PLAYER_MAX_HP
+        self.hp = PLAYER_MAX_HP if initial_hp is None else max(1, min(PLAYER_MAX_HP, initial_hp))
         self.invulnerable_timer = 0.0
         self.invulnerable_duration = 0.6
         
@@ -43,6 +43,10 @@ class Player:
         self.is_fully_charged = False
 
     @property
+    def is_alive(self):
+        return self.hp > 0
+
+    @property
     def center_x(self):
         return self.world_x + TILE_SIZE // 2
 
@@ -55,6 +59,8 @@ class Player:
         return pygame.Rect(self.world_x + 8, self.world_y + 8, TILE_SIZE - 16, TILE_SIZE - 16)
 
     def handle_input(self, input_mgr, map_data, combat_system):
+        if not self.is_alive:
+            return
         # 1. 이동 처리 (현재 타일 이동 중이 아닐 때만 다음 타일 입력 수신)
         if not self.is_moving:
             move_vec = input_mgr.get_move_vector()
@@ -102,6 +108,8 @@ class Player:
         combat_system.active_hitboxes.append(hitbox)
 
     def update(self, dt):
+        if not self.is_alive:
+            return
         # 쿨다운 및 무적 시간
         if self.attack_cooldown_timer > 0:
             self.attack_cooldown_timer -= dt
@@ -138,7 +146,7 @@ class Player:
                 self.world_y += (dy / dist) * step
 
     def take_damage(self, damage, combat_system):
-        if self.invulnerable_timer > 0:
+        if not self.is_alive or self.invulnerable_timer > 0:
             return False
             
         self.hp = max(0, self.hp - damage)

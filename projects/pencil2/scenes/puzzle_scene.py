@@ -25,17 +25,30 @@ class GeometricPuzzleScene(Scene):
         self.is_answered = False
         self.is_correct = False
         self.feedback_timer = 0.0
+        self._solved_called = False
+
+    def _finish_solved(self):
+        if self._solved_called:
+            return
+        self._solved_called = True
+        if self.on_solve:
+            self.on_solve()
+        self.game.scene_manager.pop()
 
     def handle_input(self, input_mgr):
         if self.is_answered:
             # 피드백 화면에서 아무 키나 누르면 즉시 씬 닫기
             if input_mgr.interact_pressed or input_mgr.attack_pressed:
                 if self.is_correct:
-                    if self.on_solve:
-                        self.on_solve()
-                    self.game.scene_manager.pop()
+                    self._finish_solved()
                 else:
                     self.is_answered = False
+            elif input_mgr.cancel_pressed and not self.is_correct:
+                self.game.scene_manager.pop()
+            return
+
+        if input_mgr.cancel_pressed:
+            self.game.scene_manager.pop()
             return
 
         move = input_mgr.get_menu_nav_vector()
@@ -55,9 +68,7 @@ class GeometricPuzzleScene(Scene):
             self.feedback_timer -= dt
             if self.feedback_timer <= 0:
                 if self.is_correct:
-                    if self.on_solve:
-                        self.on_solve()
-                    self.game.scene_manager.pop()
+                    self._finish_solved()
                 else:
                     # 오답인 경우 다시 기회 부여
                     self.is_answered = False

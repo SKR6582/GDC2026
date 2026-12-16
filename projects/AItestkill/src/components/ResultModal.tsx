@@ -102,9 +102,6 @@ export function ResultModal({ summary, submitStatus, onRestart }: ResultModalPro
           <button type="button" className="btn-primary" onClick={onRestart}>
             다시 시작
           </button>
-          <a className="btn-secondary" href="/?view=board" target="_blank" rel="noreferrer">
-            전광판 보기
-          </a>
         </div>
       </div>
     </div>

@@ -64,8 +64,10 @@ KEY_UP = [pygame.K_w, pygame.K_UP]
 KEY_DOWN = [pygame.K_s, pygame.K_DOWN]
 KEY_LEFT = [pygame.K_a, pygame.K_LEFT]
 KEY_RIGHT = [pygame.K_d, pygame.K_RIGHT]
-KEY_ATTACK = [pygame.K_j, pygame.K_z, pygame.K_f, pygame.K_RETURN]     # 기본 공격 (J, Z, F, Enter)
-KEY_SKILL = [pygame.K_k, pygame.K_x, pygame.K_e, pygame.K_g, pygame.K_RSHIFT, pygame.K_LSHIFT] # 차지 스킬 (K, X, E, G, Shift)
-KEY_INTERACT = [pygame.K_SPACE, pygame.K_e, pygame.K_RETURN]          # 상호작용
+KEY_ATTACK = [pygame.K_j, pygame.K_z, pygame.K_f]                             # 기본 공격 (J, Z, F)
+KEY_SKILL = [pygame.K_k, pygame.K_x, pygame.K_g, pygame.K_RSHIFT, pygame.K_LSHIFT] # 차지 스킬 (K, X, G, Shift)
+KEY_INTERACT = [pygame.K_SPACE, pygame.K_e, pygame.K_RETURN]          # 상호작용 (Space, E, Enter)
 KEY_CANCEL = [pygame.K_ESCAPE, pygame.K_BACKSPACE]                    # 취소 / 일시정지
+KEY_RESET = [pygame.K_F5]                                             # 게임 전체 리셋
+KEY_FULLSCREEN = [pygame.K_F11]                                       # 전체화면 토글
 

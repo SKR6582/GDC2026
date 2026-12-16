@@ -68,6 +68,14 @@ export class JsonFileConnector implements DbConnector {
     return sortScoresRecent(records).slice(0, limit);
   }
 
+  async clearScores(): Promise<void> {
+    const task = this.writeChain.then(async () => {
+      await this.atomicWrite([]);
+    });
+    this.writeChain = task.catch(() => {});
+    await task;
+  }
+
   async healthCheck(): Promise<ConnectorHealth> {
     try {
       await fs.access(this.filePath);

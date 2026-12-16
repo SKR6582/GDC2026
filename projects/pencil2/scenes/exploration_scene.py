@@ -36,7 +36,7 @@ class ExplorationScene(Scene):
         # 1. 플레이어 초기화
         sp_x = spawn_pos_override[0] if spawn_pos_override else map_data.player_spawn["x"]
         sp_y = spawn_pos_override[1] if spawn_pos_override else map_data.player_spawn["y"]
-        self.player = Player(sp_x, sp_y)
+        self.player = Player(sp_x, sp_y, initial_hp=game.state.player_hp)
         
         # 2. 몬스터 인스턴스화
         self.monsters = []
@@ -61,6 +61,9 @@ class ExplorationScene(Scene):
         # 6. 보스 게이트 룰 상태 (보스방 전멸 기믹)
         self.boss_key_spawned = False
         self.boss_key_pos = None
+        self.ending_triggered = False
+        self.game_over_triggered = False
+        self.portal_lock_msg_cooldown = 0.0
 
     def _spawn_monsters(self):
         for m_info in self.map_data.monsters:
@@ -113,20 +116,41 @@ class ExplorationScene(Scene):
             if (front_tx, front_ty) == (px, py) or (self.player.tx, self.player.ty) == (px, py) or (abs(self.player.tx - px) <= 1 and abs(self.player.ty - py) <= 1):
                 puz_id = puz.get("id", "puzzle_1")
                 if puz_id not in self.game.state.solved_puzzles:
-                    def on_solved():
-                        self.game.state.solved_puzzles.add(puz_id)
-                        # 맵 전체의 모든 잠긴 문(TILE_GATE, 5)을 길(TILE_WALKABLE, 0)로 완전 개방
-                        unlocked_count = 0
-                        for ty in range(self.map_data.height):
-                            for tx in range(self.map_data.width):
-                                if self.map_data.tiles[ty][tx] == TILE_GATE:
-                                    self.map_data.tiles[ty][tx] = TILE_WALKABLE
-                                    unlocked_count += 1
-                                    
-                        self.combat.spawn_damage_text(self.player.center_x, self.player.world_y - 20, "★ 퍼즐 성공! 모든 게이트 개방! ★", COLOR_GOLD, is_crit=True)
+                    def on_solved(puzzle=puz, pid=puz_id):
+                        self.game.state.solved_puzzles.add(pid)
+                        self._unlock_puzzle_gates(puzzle)
+                        self.combat.spawn_damage_text(self.player.center_x, self.player.world_y - 20, "★ 퍼즐 성공! 게이트 개방! ★", COLOR_GOLD, is_crit=True)
                             
                     self.game.scene_manager.push(GeometricPuzzleScene(self.game, puz, on_solve=on_solved))
                     return
+
+    def _unlock_puzzle_gates(self, puzzle):
+        gx = puzzle.get("gate_x")
+        gy = puzzle.get("gate_y")
+        if (
+            gx is not None and gy is not None
+            and 0 <= gx < self.map_data.width
+            and 0 <= gy < self.map_data.height
+            and self.map_data.tiles[gy][gx] == TILE_GATE
+        ):
+            stack = [(gx, gy)]
+            visited = set()
+            while stack:
+                cx, cy = stack.pop()
+                if (cx, cy) in visited:
+                    continue
+                visited.add((cx, cy))
+                if self.map_data.tiles[cy][cx] == TILE_GATE:
+                    self.map_data.tiles[cy][cx] = TILE_WALKABLE
+                    for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                        if 0 <= nx < self.map_data.width and 0 <= ny < self.map_data.height:
+                            if self.map_data.tiles[ny][nx] == TILE_GATE:
+                                stack.append((nx, ny))
+        else:
+            for ty in range(self.map_data.height):
+                for tx in range(self.map_data.width):
+                    if self.map_data.tiles[ty][tx] == TILE_GATE:
+                        self.map_data.tiles[ty][tx] = TILE_WALKABLE
 
 
     def update(self, dt):
@@ -153,9 +177,20 @@ class ExplorationScene(Scene):
                 self.boss_key_pos = (drop_pos["x"], drop_pos["y"])
                 self.combat.spawn_damage_text(self.player.center_x, self.player.world_y - 20, "열쇠가 나타났습니다!", COLOR_GOLD, is_crit=True)
 
+        if self.portal_lock_msg_cooldown > 0:
+            self.portal_lock_msg_cooldown -= dt
+
         # 4. 전투 시스템 판정 (히트박스 vs 엔티티)
         self._resolve_combat()
-        self.combat.update(dt)
+        self.combat.update(dt, self.map_data)
+        self.game.state.player_hp = self.player.hp
+
+        # 플레이어 사망 체크
+        if not self.player.is_alive and not self.game_over_triggered:
+            from scenes.game_over_scene import GameOverScene
+            self.game_over_triggered = True
+            self.game.scene_manager.push(GameOverScene(self.game))
+            return
 
         # 5. 포탈 타일 진입 체크 (도미노 붕괴 트랜지션)
         curr_tile = self.map_data.tiles[self.player.ty][self.player.tx]
@@ -175,7 +210,8 @@ class ExplorationScene(Scene):
         self.camera_y += (max(0, min(target_cy, max_cy)) - self.camera_y) * 8.0 * dt
 
         # 7. 보스 처치 시 엔딩 전환 체크
-        if self.boss and not self.boss.is_alive:
+        if self.boss and not self.boss.is_alive and not self.ending_triggered:
+            self.ending_triggered = True
             self._trigger_ending()
 
     def _resolve_combat(self):
@@ -193,6 +229,13 @@ class ExplorationScene(Scene):
                         self.player.take_damage(hitbox.damage, self.combat)
                         hitbox.hit_entities.add(self.player)
 
+        # 투사체 -> 플레이어
+        for proj in self.combat.projectiles:
+            if not proj.expired and proj.source_type == "monster":
+                if self.player.invulnerable_timer <= 0 and proj.check_collision(self.player.collision_rect):
+                    self.player.take_damage(proj.damage, self.combat)
+                    proj.expired = True
+
     def _trigger_portal_transition(self):
         # 포탈 정보 찾기
         portal_info = None
@@ -206,7 +249,9 @@ class ExplorationScene(Scene):
         
         # 필요한 아이템(보스 키 등)이 있으면 체크
         if req_item and not self.game.state.has_item(req_item):
-            self.combat.spawn_damage_text(self.player.center_x, self.player.world_y - 20, "잠겨있습니다! 열쇠가 필요합니다.", COLOR_RED)
+            if self.portal_lock_msg_cooldown <= 0:
+                self.combat.spawn_damage_text(self.player.center_x, self.player.world_y - 20, "잠겨있습니다! 열쇠가 필요합니다.", COLOR_RED)
+                self.portal_lock_msg_cooldown = 1.5
             return
 
         def on_transition_finish():

@@ -14,9 +14,17 @@ body,
   color: #f8fafc;
 }
 
+.game-workspace {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 .game-shell {
   position: relative;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 100%;
   overflow: hidden;
 }
@@ -586,7 +594,97 @@ body,
   padding: 24px 8px;
 }
 
+.board-sidebar {
+  width: clamp(320px, 24vw, 400px);
+  flex-shrink: 0;
+  height: 100%;
+  overflow-y: auto;
+  background: #0b1220;
+  border-left: 1px solid #334155;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.board-sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.board-sidebar-header h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.board-sidebar-subtitle {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.board-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.board-status-dot.online {
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.65);
+}
+
+.board-status-dot.offline {
+  background: #f59e0b;
+}
+
+.board-sidebar-expand {
+  padding: 6px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.board-sidebar .board-card {
+  padding: 14px;
+}
+
+.board-sidebar .board-card h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #e2e8f0;
+}
+
+.board-sidebar .board-table {
+  font-size: 12px;
+}
+
+.board-sidebar .board-table th,
+.board-sidebar .board-table td {
+  padding: 7px 5px;
+}
+
 @media (max-width: 960px) {
+  .game-workspace {
+    flex-direction: column;
+  }
+
+  .game-shell {
+    min-height: 60%;
+  }
+
+  .board-sidebar {
+    width: 100%;
+    height: 40%;
+    border-left: none;
+    border-top: 1px solid #334155;
+  }
+
   .board-grid,
   .form-grid {
     grid-template-columns: 1fr;

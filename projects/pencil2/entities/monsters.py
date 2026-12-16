@@ -58,10 +58,10 @@ class PencilMonster(MonsterBase):
                 self.state = "attack"
                 self.state_timer = 0.2
                 self.telegraph_shape = None
-                # 타격 히트박스 생성
-                hx = self.center_x + (1 if dx > 0 else -1) * 24
-                hy = self.center_y + (1 if dy > 0 else -1) * 24
-                combat_system.active_hitboxes.append(Hitbox(hx, hy, 26, damage=15, source_type="monster"))
+                # 타격 히트박스 생성 (예고한 target_dir 방향 고정)
+                hx = self.center_x + self.target_dir[0] * 20
+                hy = self.center_y + self.target_dir[1] * 20
+                combat_system.active_hitboxes.append(Hitbox(hx, hy, 24, damage=15, source_type="monster"))
         elif self.state == "attack":
             if self.state_timer <= 0:
                 self.state = "cooldown"
@@ -112,8 +112,8 @@ class MechanicalLeadMonster(MonsterBase):
         dy = player.center_y - self.center_y
 
         if self.state == "wander":
-            # 가로 또는 세로 축이 플레이어와 어느 정도 정렬되면 찌르기 락온
-            if abs(dx) < 24 or abs(dy) < 24:
+            # 가로 또는 세로 축이 플레이어와 정렬되고 시야가 트여 있으면 찌르기 락온
+            if (abs(dx) < 24 or abs(dy) < 24) and self.has_line_of_sight(player.center_x, player.center_y, map_data):
                 self.state = "lock_on"
                 self.state_timer = 0.6
                 if abs(dx) < 24: # 세로 축 찌르기
@@ -229,10 +229,13 @@ class SpringMonster(MonsterBase):
                 self.state_timer = 0.4
 
         elif self.state == "floating":
-            # 목표 지점 상공으로 이동 (벽 밖으로 나가지 않도록 착지 지점 제한)
+            # 목표 지점 상공으로 이동 (벽에 막히면 현재 착지 가능 위치로 텔레그래프 동기화)
             step_x = (self.target_land_x - self.world_x) * 6.0 * dt
             step_y = (self.target_land_y - self.world_y) * 6.0 * dt
             self.move_and_collide(step_x, step_y, map_data)
+            if self.telegraph_shape:
+                self.telegraph_shape["cx"] = self.center_x
+                self.telegraph_shape["cy"] = self.center_y
             if self.state_timer <= 0:
                 self.state = "slam_down"
                 self.state_timer = 0.2
@@ -253,6 +256,11 @@ class SpringMonster(MonsterBase):
             if self.state_timer <= 0:
                 self.state = "idle"
                 self.state_timer = random.uniform(1.0, 1.8)
+
+    def take_damage(self, damage, knockback=(0, 0), combat_system=None):
+        if self.state in ("jump_up", "floating") and self.jump_height > 10:
+            return False
+        return super().take_damage(damage, knockback, combat_system)
 
     def draw(self, screen, camera_offset):
         if not self.is_alive:
@@ -406,12 +414,18 @@ class EraserMonster(MonsterBase):
                 self.telegraph_shape = None
                 self.slam_tilt = 80.0
                 
-                # 대형 바디 슬램 히트박스
+                # 대형 바디 슬램 히트박스 (예고 장판 사각형과 일치)
                 if self.slam_target_rect:
-                    cx = self.slam_target_rect["x"] + self.slam_target_rect["w"] // 2
-                    cy = self.slam_target_rect["y"] + self.slam_target_rect["h"] // 2
+                    slam_rect = pygame.Rect(
+                        int(self.slam_target_rect["x"]),
+                        int(self.slam_target_rect["y"]),
+                        int(self.slam_target_rect["w"]),
+                        int(self.slam_target_rect["h"])
+                    )
+                    cx = slam_rect.centerx
+                    cy = slam_rect.centery
                     combat_system.active_hitboxes.append(
-                        Hitbox(cx, cy, radius=TILE_SIZE * 1.1, damage=35, knockback=(0, 60), source_type="monster")
+                        Hitbox(cx, cy, radius=TILE_SIZE, damage=35, knockback=(0, 60), source_type="monster", rect=slam_rect)
                     )
 
         elif self.state == "slam_impact":

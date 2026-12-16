@@ -24,7 +24,7 @@ export function StartModal({
       <form className="modal-card modal-wide" onSubmit={onSubmit}>
         <h1>AItestkill 시험 감독 시뮬레이션</h1>
         <p className="modal-desc">
-          3D 고사장 복도를 순찰하며 시력(우클릭 집중 응시)과 화면 좌우 소음 흐림(Space 집중 청음)으로 부정행위자를 적발하세요.
+          3D 고사장 복도를 순찰하며 수험생을 바라보는 자동 집중 응시와 화면 좌우 소음 흐림(Space 집중 청음)으로 부정행위자를 적발하세요.
         </p>
 
         <table className="clue-guide-table">
@@ -91,7 +91,7 @@ export function StartModal({
         </div>
 
         <p className="modal-hint">
-          조작: WASD 이동 | 우클릭 0.5초 집중 응시 후 E 키 적발 | Space 집중 청음 | 1·2 보조 도구 | F9 즉시 초기화
+          조작: WASD 이동 | 수험생 0.5초 응시 후 클릭 적발 | Space 집중 청음 | 1 전파감지 · 2 스팟라이트 | F5 즉시 초기화
         </p>
 
         {startError ? <div className="error-banner">{startError}</div> : null}
@@ -100,9 +100,6 @@ export function StartModal({
           <button type="submit" className="btn-primary" disabled={starting}>
             {starting ? '시작 중...' : '감독 시작'}
           </button>
-          <a className="btn-secondary" href="/?view=board" target="_blank" rel="noreferrer">
-            전광판 보기
-          </a>
         </div>
       </form>
     </div>

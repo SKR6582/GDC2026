@@ -94,6 +94,8 @@ interface ManagedStudent extends StudentRigInput {
   dullReflectMesh: THREE.Mesh;
   deskCardMesh: THREE.Mesh;
   deskCardMat: THREE.MeshBasicMaterial;
+  outlineMat: THREE.MeshBasicMaterial;
+  outlineMeshes: THREE.Mesh[];
 }
 
 const CHEATER_POOL: CheaterArchetype[] = [
@@ -185,6 +187,7 @@ function isCheaterActiveState(state: StudentBehaviorState): boolean {
 export class StudentController {
   private readonly students: ManagedStudent[] = [];
   private readonly paperTextures: PaperTextureSet;
+  private highlightedSeatIndex: number | null = null;
 
   constructor(rigs: StudentRigInput[], paperTextures: PaperTextureSet) {
     this.paperTextures = paperTextures;
@@ -194,6 +197,7 @@ export class StudentController {
   }
 
   resetRoster(totalCheaters = 8): void {
+    this.setHighlightedSeat(null, false);
     const count = Math.min(this.students.length, Math.max(1, totalCheaters));
     const indices = shuffleArray(this.students.map((_, index) => index));
     const cheaterIndices = indices.slice(0, count);
@@ -281,6 +285,32 @@ export class StudentController {
 
   getSeatRoster(): StudentSeatInfo[] {
     return this.students.map((s) => ({ ...s.seatInfo }));
+  }
+
+  setHighlightedSeat(seatIndex: number | null, ready: boolean): void {
+    if (this.highlightedSeatIndex !== null && this.highlightedSeatIndex !== seatIndex) {
+      const prev = this.students[this.highlightedSeatIndex];
+      if (prev) {
+        for (const mesh of prev.outlineMeshes) {
+          mesh.visible = false;
+        }
+      }
+    }
+
+    this.highlightedSeatIndex = seatIndex;
+    if (seatIndex === null) {
+      return;
+    }
+
+    const target = this.students[seatIndex];
+    if (!target || target.seatInfo.caught) {
+      return;
+    }
+
+    target.outlineMat.color.setHex(ready ? 0x22c55e : 0x38bdf8);
+    for (const mesh of target.outlineMeshes) {
+      mesh.visible = true;
+    }
   }
 
   getDebugStudentStates(): DebugStudentSnapshot[] {
@@ -975,6 +1005,34 @@ export class StudentController {
     deskCardMesh.visible = false;
     rig.deskGroup.add(deskCardMesh);
 
+    const outlineMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.BackSide,
+    });
+    const headOutline = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.285, 0.265), outlineMat);
+    headOutline.position.set(0, 0.14, 0);
+    headOutline.visible = false;
+    rig.headGroup.add(headOutline);
+
+    const torsoOutline = new THREE.Mesh(new THREE.BoxGeometry(0.415, 0.51, 0.275), outlineMat);
+    torsoOutline.position.set(0, 0.26, 0);
+    torsoOutline.visible = false;
+    rig.upperBodyGroup.add(torsoOutline);
+
+    const rightArmOutline = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.295, 0.125), outlineMat);
+    rightArmOutline.position.set(0, -0.1, -0.12);
+    rightArmOutline.rotation.x = 0.85;
+    rightArmOutline.visible = false;
+    rig.rightArmGroup.add(rightArmOutline);
+
+    const leftArmOutline = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.295, 0.125), outlineMat);
+    leftArmOutline.position.set(0, -0.1, -0.12);
+    leftArmOutline.rotation.x = 0.85;
+    leftArmOutline.visible = false;
+    rig.leftArmGroup.add(leftArmOutline);
+
+    const outlineMeshes = [headOutline, torsoOutline, rightArmOutline, leftArmOutline];
+
     return {
       ...rig,
       seatInfo: {
@@ -1021,6 +1079,8 @@ export class StudentController {
       dullReflectMesh,
       deskCardMesh,
       deskCardMat,
+      outlineMat,
+      outlineMeshes,
     };
   }
 }
